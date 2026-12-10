@@ -20,8 +20,18 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs', '测试数据清单.json'), 'utf8'));
 const midiToHz = (m) => 440 * 2 ** ((m - 69) / 12);
+
+/** 去 rumble 的高通拐点：取最低旋律音的 0.75 倍，夹在 60~200Hz。避免 200Hz 高通削掉 E3/G3 基频。 */
+function highpassFor(song) {
+  const lowest = Math.min(...song.notes.map((n) => midiToHz(n.midi)));
+  return Math.max(60, Math.min(200, lowest * 0.75));
+}
+
 const PENTA_HI = [64, 67, 69, 72, 74], PENTA_LO = [52, 55, 57, 60, 62];
 const SR = 22050;
+// 每小时节奏与时值（拍）；ALC_DURBEAT / ALC_STEP 可把片段拉长到覆盖整段素材。
+const DUR_BEAT = process.env.ALC_DURBEAT ? Number(process.env.ALC_DURBEAT) : 0.66;
+const STEP_BEAT = process.env.ALC_STEP ? Number(process.env.ALC_STEP) : 0.9;
 const WIN_SEC = 6;
 
 /** 动态规划切 8 段：段长 0.40~0.88s，切点落在能量谷。 */
@@ -177,7 +187,7 @@ function tryPhraseMode(item, src, analysis, presence, presenceHopSec) {
   });
 
   const beatSec = 60 / 90;
-  const song = { bpm: 90, totalBeats: 8 * 0.9, notes: notes.map((m, k) => ({ midi: m, startBeat: k * 0.9, durBeat: 0.66 })), sampleRate: SR };
+  const song = { bpm: 90, totalBeats: 8 * STEP_BEAT, notes: notes.map((m, k) => ({ midi: m, startBeat: k * STEP_BEAT, durBeat: DUR_BEAT })), sampleRate: SR };
   const melody = { contractVersion: 'v2', bpm: 90, notes: song.notes };
   const matched = matchUnits({ [item.id]: picked }, melody, { bpm: 90, maxShiftSemitones: 9 });
   if (matched.ok === false) return { fail: `匹配：${matched.message}` };
@@ -196,7 +206,7 @@ function tryPhraseMode(item, src, analysis, presence, presenceHopSec) {
   if (errs.length < 8) return { fail: '音高测量不足 8 个' };
 
   const rendered = renderSong(matched.assignments, stems, song, { sampleRate: SR, droneGain: 0, voiceGain: 0.8 });
-  const polished = tuneStem(rendered.mix, SR, { reverb: true });
+  const polished = tuneStem(rendered.mix, SR, { reverb: true, highpassHz: highpassFor(song) });
   const outSig = polished.ok ? polished.signal : rendered.mix;
   errs.sort((a, b) => a - b);
   return {
@@ -236,7 +246,7 @@ function tryWindow(item, src, analysis, off, winLen) {
   });
 
   const beatSec = 60 / 90;
-  const song = { bpm: 90, totalBeats: 8 * 0.9, notes: notes.map((m, k) => ({ midi: m, startBeat: k * 0.9, durBeat: 0.66 })), sampleRate: SR };
+  const song = { bpm: 90, totalBeats: 8 * STEP_BEAT, notes: notes.map((m, k) => ({ midi: m, startBeat: k * STEP_BEAT, durBeat: DUR_BEAT })), sampleRate: SR };
   const melody = { contractVersion: 'v2', bpm: 90, notes: song.notes };
   const matched = matchUnits({ [item.id]: units }, melody, { bpm: 90, maxShiftSemitones: 9 });
   if (matched.ok === false) return fail(`匹配：${matched.message}`);
@@ -255,7 +265,7 @@ function tryWindow(item, src, analysis, off, winLen) {
   if (errs.length < 8) return fail('音高测量不足 8 个');
 
   const rendered = renderSong(matched.assignments, stems, song, { sampleRate: SR, droneGain: 0, voiceGain: 0.8 });
-  const polished = tuneStem(rendered.mix, SR, { reverb: true });
+  const polished = tuneStem(rendered.mix, SR, { reverb: true, highpassHz: highpassFor(song) });
   const outSig = polished.ok ? polished.signal : rendered.mix;
   errs.sort((a, b) => a - b);
   return {
@@ -267,7 +277,14 @@ function tryWindow(item, src, analysis, off, winLen) {
 }
 
 const summary = [];
-for (const item of manifest.sources) {
+// 可选单条模式：node src/spike/run-testset.mjs <id>，只跑一条素材，汇总写 summary-<id>.json，不动 summary.json。
+const only = process.argv[2];
+const targets = only ? manifest.sources.filter((s) => s.id === only) : manifest.sources;
+if (only && !targets.length) {
+  console.error(`没有 id=${only} 的素材。可用：${manifest.sources.map((s) => s.id).join(', ')}`);
+  process.exit(1);
+}
+for (const item of targets) {
   const wav = decodeWav(new Uint8Array(fs.readFileSync(path.join(ROOT, item.file))));
   const raw = wav.channels[0];
   const row = { id: item.id, kind: item.kind, label: item.label };
@@ -284,14 +301,22 @@ for (const item of manifest.sources) {
   // 候选窗口按"浊音占比 + 能量"排序，逐个尝试，取第一个能完整出歌的。
   const winLen = Math.min(src.length, WIN_SEC * SR);
   const cands = [];
-  for (let off = 0; off + winLen <= src.length; off += SR) {
-    const probe = unitFeatures({ samples: src.subarray(off, off + winLen) }, SR);
-    const vr = probe.ok === false ? 0 : probe.voicedMask.reduce((a, b) => a + b, 0) / Math.max(1, probe.voicedMask.length);
-    let e = 0;
-    for (let i = 0; i < winLen; i += 1) e += src[off + i] * src[off + i];
-    cands.push({ off, score: vr + 0.02 * Math.log10(e / winLen + 1e-12) });
+  // ALC_OFF=<秒>：强制只用这一个窗口起点，用于把长素材分段跑满（默认仍自动挑选）。
+  const forcedOff = process.env.ALC_OFF !== undefined && process.env.ALC_OFF !== ''
+    ? Math.round(Number(process.env.ALC_OFF) * SR) : null;
+  if (forcedOff !== null && forcedOff >= 0 && forcedOff + winLen <= src.length) {
+    cands.push({ off: forcedOff, score: 0 });
+  } else {
+    if (forcedOff !== null) console.warn(`  ALC_OFF=${process.env.ALC_OFF} 无效（需 0~${(src.length - winLen) / SR}s），改回自动窗口`);
+    for (let off = 0; off + winLen <= src.length; off += SR) {
+      const probe = unitFeatures({ samples: src.subarray(off, off + winLen) }, SR);
+      const vr = probe.ok === false ? 0 : probe.voicedMask.reduce((a, b) => a + b, 0) / Math.max(1, probe.voicedMask.length);
+      let e = 0;
+      for (let i = 0; i < winLen; i += 1) e += src[off + i] * src[off + i];
+      cands.push({ off, score: vr + 0.02 * Math.log10(e / winLen + 1e-12) });
+    }
+    cands.sort((a, b) => b.score - a.score);
   }
-  cands.sort((a, b) => b.score - a.score);
 
   let ok = null, tried = 0;
   const reasons = [];
@@ -310,14 +335,17 @@ for (const item of manifest.sources) {
   if (!ok) { row.error = `窗口 ${tried} 个 + 短语模式均失败：${reasons.slice(0, 4).join('；')}`; summary.push(row); continue; }
 
   const { signal, dry, ...meta } = ok;
-  fs.writeFileSync(path.join(OUT, `song-${item.id}.wav`), encodeWav([signal], SR));
-  fs.writeFileSync(path.join(OUT, `song-${item.id}-dry.wav`), encodeWav([dry], SR));
-  Object.assign(row, meta, { file: `output/web2/song-${item.id}.wav`, windowsTried: tried });
+  const tag = process.env.ALC_TAG ? `-${process.env.ALC_TAG}` : '';
+  fs.writeFileSync(path.join(OUT, `song-${item.id}${tag}.wav`), encodeWav([signal], SR));
+  fs.writeFileSync(path.join(OUT, `song-${item.id}${tag}-dry.wav`), encodeWav([dry], SR));
+  Object.assign(row, meta, { file: `output/web2/song-${item.id}${tag}.wav`, windowsTried: tried });
   summary.push(row);
   console.log(`  ${item.id.padEnd(18)} ${item.kind.padEnd(6)} 窗@${row.windowStartSec}s 旋律 ${row.melody.padEnd(16)} 音高 中位 ${row.pitchMedianCents} / 最大 ${row.pitchMaxCents} 音分  峰值 ${row.peak}`);
 }
 
-fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify({ generatedAt: new Date().toISOString(), sources: summary }, null, 2), 'utf8');
+const tagName = process.env.ALC_TAG ? `-${process.env.ALC_TAG}` : '';
+fs.writeFileSync(path.join(OUT, only ? `summary-${only}${tagName}.json` : 'summary.json'),
+  JSON.stringify({ generatedAt: new Date().toISOString(), sources: summary }, null, 2), 'utf8');
 const failed = summary.filter((r) => r.error);
-console.log(`\n完成 ${summary.length - failed.length}/${summary.length} 首；汇总 output/web2/summary.json`);
+console.log(`\n完成 ${summary.length - failed.length}/${summary.length} 首；汇总 output/web2/${only ? `summary-${only}.json` : 'summary.json'}`);
 if (failed.length) { console.log('失败：'); failed.forEach((r) => console.log(`  ${r.id}: ${r.error}`)); }

@@ -50,7 +50,8 @@ function makeRows(placement, stems, song, sampleRate, length) {
         note.startBeat < 0 || note.durBeat <= 0 || note.startBeat + note.durBeat > song.totalBeats + 1e-9)
       throw new Error(`第 ${noteIndex} 音的分配、干声或时间无效`);
     const startSec = note.startBeat * beatSec, durSec = note.durBeat * beatSec;
-    const coreStart = Math.round(startSec * sampleRate), coreLength = Math.round(durSec * sampleRate);
+    // 用 floor 定位核心起点：紧跟结尾的音在四舍五入后会多出 1 个样本，导致整首渲染失败。
+    const coreStart = Math.floor(startSec * sampleRate), coreLength = Math.round(durSec * sampleRate);
     if (coreLength < 1 || coreStart + coreLength > length)
       throw new RangeError(`第 ${noteIndex} 音核心段超出歌曲时间轴`);
     const data = unpackStem(stem, noteIndex, coreLength, sampleRate);
@@ -99,20 +100,28 @@ function addVoices(bus, rows, sampleRate, voiceGain) {
   }
 }
 
-/** 加入慢起慢收三正弦铺底，并在每个整拍起点加入 55Hz 衰减脉冲。 */
-function addAccompaniment(bus, song, sampleRate, droneGain) {
+/**
+ * 加入慢起慢收三正弦铺底，并在每个整拍起点加入 55Hz 衰减脉冲。
+ * 铺底与脉冲分别由 droneGain / pulseGain 控制：只关铺底（droneGain=0）时不应再留下节拍脉冲，
+ * 否则"干声"对照里会混进每拍一次的低频冲击，污染响度与 HNR 一类指标。
+ */
+function addAccompaniment(bus, song, sampleRate, droneGain, pulseGain) {
   const beatSec = 60 / song.bpm, durationSec = bus.length / sampleRate;
-  for (let i = 0; i < bus.length; i++) {
-    const t = i / sampleRate;
-    const envelope = Math.max(0, Math.min(1, t / 0.6, (durationSec - t) / 0.8));
-    bus[i] += droneGain * envelope * (0.60 * Math.sin(TAU * 110 * t) +
-      0.30 * Math.sin(TAU * 164.81 * t) + 0.12 * Math.sin(TAU * 220 * t));
+  if (droneGain > 0) {
+    for (let i = 0; i < bus.length; i++) {
+      const t = i / sampleRate;
+      const envelope = Math.max(0, Math.min(1, t / 0.6, (durationSec - t) / 0.8));
+      bus[i] += droneGain * envelope * (0.60 * Math.sin(TAU * 110 * t) +
+        0.30 * Math.sin(TAU * 164.81 * t) + 0.12 * Math.sin(TAU * 220 * t));
+    }
   }
-  for (let beat = 0; beat < song.totalBeats; beat++) {
-    const start = Math.round(beat * beatSec * sampleRate), count = Math.round(0.18 * sampleRate);
-    for (let j = 0; j < count && start + j < bus.length; j++) {
-      const t = j / sampleRate;
-      bus[start + j] += 0.15 * Math.exp(-18 * t) * Math.sin(TAU * 55 * t);
+  if (pulseGain > 0) {
+    for (let beat = 0; beat < song.totalBeats; beat++) {
+      const start = Math.round(beat * beatSec * sampleRate), count = Math.round(0.18 * sampleRate);
+      for (let j = 0; j < count && start + j < bus.length; j++) {
+        const t = j / sampleRate;
+        bus[start + j] += pulseGain * Math.exp(-18 * t) * Math.sin(TAU * 55 * t);
+      }
     }
   }
 }
@@ -122,14 +131,15 @@ function addAccompaniment(bus, song, sampleRate, droneGain) {
  * @returns {{mix: Float32Array, score: Array<{noteIndex:number,takeId:*,startSec:number,durSec:number,gain:number}>}}
  */
 export function renderSong(placement, stems, song, opts = {}) {
-  const { sampleRate = 22050, droneGain = 0.08, voiceGain = 0.55 } = opts;
+  // pulseGain 缺省跟随 droneGain：显式 droneGain=0 表示"不要伴奏"，节拍脉冲也应一起关掉。
+  const { sampleRate = 22050, droneGain = 0.08, voiceGain = 0.55, pulseGain = droneGain > 0 ? 0.15 : 0 } = opts;
   if (!Number.isInteger(sampleRate) || sampleRate <= 0 ||
-      ![droneGain, voiceGain].every(v => Number.isFinite(v) && v >= 0))
+      ![droneGain, voiceGain, pulseGain].every(v => Number.isFinite(v) && v >= 0))
     throw new RangeError('sampleRate 必须为正整数，增益必须为有限非负数');
-  const length = Math.round((song?.totalBeats ?? 0) * 60 / (song?.bpm || 1) * sampleRate);
+  const length = Math.round((song?.totalBeats ?? 0) * 60 / (song?.bpm || 1) * sampleRate) + 4; // 末音舍入余量
   const bus = new Float32Array(length), rows = makeRows(placement, stems, song, sampleRate, length);
   addVoices(bus, rows, sampleRate, voiceGain);
-  addAccompaniment(bus, song, sampleRate, droneGain);
+  addAccompaniment(bus, song, sampleRate, droneGain, pulseGain);
   const mix = softLimit(bus), p = peak(mix);
   if (p > 0) for (let i = 0; i < mix.length; i++) mix[i] *= 0.9 / p;
   const score = rows.map(r => ({ noteIndex: r.noteIndex, takeId: r.takeId,

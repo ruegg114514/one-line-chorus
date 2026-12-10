@@ -37,7 +37,7 @@ export function renderSyllable(unit, targetHz, targetDurSec, sampleRate, opts = 
     result = engine === 'vocoder2'
       ? vocode2(source, commanded, targetDurSec, sampleRate, {
         envMethod: opts.envMethod, copyConsonant: opts.copyConsonant, aperiodic: opts.aperiodic,
-        cepOrder: opts.cepOrder, vibratoCents: opts.vibratoCents,
+        cepOrder: opts.cepOrder, vibratoCents: opts.vibratoCents, formantRatio: opts.formantRatio,
       })
       : engine === 'vocoder'
         ? vocode(source, commanded, targetDurSec, sampleRate)
@@ -92,16 +92,20 @@ function eq(x, sr, frequency, gainDb = null, q = 0.707) {
 }
 
 /**
- * tuneStem(samples,sampleRate,{reverb=true,tailSec=1.2})：处理已拼装单声道成品。
+ * tuneStem(samples,sampleRate,{reverb=true,tailSec=1.2,highpassHz=200})：处理已拼装单声道成品。
  * 音准复核在 renderSyllable 内逐音节完成；此函数不猜测混合信号的目标音高。
- * 返回 {ok,signal,sampleRate,tailSec}，尾音显式增加长度，调用方负责混音定位。
+ * highpassHz 是去 rumble 的高通拐点：对旋律音域占 165~260Hz 的成品，200Hz 会把基频一起削掉
+ * （实测 E3 低 6dB），调用方应按最低旋律音取 0.7~0.8 倍。默认保持 200 以兼容既有基线。
+ * 返回 {ok,signal,sampleRate,tailSec}，尾音按混响实际衰减裁剪，不做定长填充。
  */
 export function tuneStem(samples, sampleRate, opts = {}) {
   if (!(samples instanceof Float32Array) || !samples.length || !samples.every(Number.isFinite) || !Number.isFinite(sampleRate) || sampleRate < 2400)
     return fail('CORRECTION_FAILED', '成品波形或采样率无效');
   const tailSec = opts.reverb === false ? 0 : (opts.tailSec ?? 1.2);
   if (!Number.isFinite(tailSec) || tailSec < 0 || tailSec > 5) return fail('CORRECTION_FAILED', '混响尾音必须为 0~5 秒');
-  let dry = eq(samples, sampleRate, 200);
+  const highpassHz = opts.highpassHz ?? 200;
+  if (!Number.isFinite(highpassHz) || highpassHz < 20 || highpassHz > 600) return fail('CORRECTION_FAILED', '高通拐点必须为 20~600Hz');
+  let dry = eq(samples, sampleRate, highpassHz);
   dry = eq(dry, sampleRate, Math.sqrt(3000 * 6000), -2, Math.SQRT2);
   const signal = new Float32Array(dry.length + Math.round(tailSec * sampleRate)); // 秒 → 尾音整数样本。
   if (opts.reverb === false) signal.set(dry);
@@ -130,5 +134,13 @@ export function tuneStem(samples, sampleRate, opts = {}) {
   let peak = 0;
   for (let i = 0; i < signal.length; i++) { signal[i] -= mean; peak = Math.max(peak, Math.abs(signal[i])); }
   if (peak > 0.95) for (let i = 0; i < signal.length; i++) signal[i] *= 0.95 / peak;
-  return { ok: true, contractVersion: CONTRACT_VERSION, signal, sampleRate, tailSec };
+  // 尾音按混响实际衰减裁剪：4 梳状混响的湿声只有 0.12 权重，衰减到 −50dBFS 之后
+  // 再保留定长 1.2s 空白，只会拖长成品、拉低整体 RMS（6 秒里 1.1 秒是死的）。
+  const audible = 10 ** (-50 / 20);
+  let last = signal.length - 1;
+  while (last >= dry.length && Math.abs(signal[last]) < audible) last -= 1;
+  const keep = Math.min(signal.length, Math.max(dry.length, last + 1) + Math.round(0.05 * sampleRate));
+  const trimmed = keep < signal.length ? signal.slice(0, keep) : signal;
+  return { ok: true, contractVersion: CONTRACT_VERSION, signal: trimmed, sampleRate,
+    tailSec: Math.max(0, (trimmed.length - dry.length) / sampleRate) };
 }

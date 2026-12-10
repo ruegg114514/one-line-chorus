@@ -1,0 +1,398 @@
+{
+  "wav": "D:/one-line-chorus/samples/web2\\clean-interview.wav",
+  "text": "嗯 他 们 奶 奶 都 不 行 啊 这 冻 的 不 承 诺 巾 在 家 里 屋 开 空 调 冻 的 穿 棉 裤 棉 袄 在 屋 里 开 空 调 也 是 冷 我 想 问 一 下 今 天 你 们 这 供 暖 了 没 有 啊 没",
+  "chars": [
+    {
+      "i": 0,
+      "char": "嗯",
+      "start_ms": 690,
+      "end_ms": 810,
+      "dur_ms": 120
+    },
+    {
+      "i": 1,
+      "char": " ",
+      "start_ms": 810,
+      "end_ms": 890,
+      "dur_ms": 80
+    },
+    {
+      "i": 2,
+      "char": "他",
+      "start_ms": 890,
+      "end_ms": 1030,
+      "dur_ms": 140
+    },
+    {
+      "i": 3,
+      "char": " ",
+      "start_ms": 1030,
+      "end_ms": 1190,
+      "dur_ms": 160
+    },
+    {
+      "i": 4,
+      "char": "们",
+      "start_ms": 1190,
+      "end_ms": 1370,
+      "dur_ms": 180
+    },
+    {
+      "i": 5,
+      "char": " ",
+      "start_ms": 1370,
+      "end_ms": 1590,
+      "dur_ms": 220
+    },
+    {
+      "i": 6,
+      "char": "奶",
+      "start_ms": 1590,
+      "end_ms": 1730,
+      "dur_ms": 140
+    },
+    {
+      "i": 7,
+      "char": " ",
+      "start_ms": 1730,
+      "end_ms": 1970,
+      "dur_ms": 240
+    },
+    {
+      "i": 8,
+      "char": "奶",
+      "start_ms": 1970,
+      "end_ms": 2150,
+      "dur_ms": 180
+    },
+    {
+      "i": 9,
+      "char": " ",
+      "start_ms": 2150,
+      "end_ms": 2310,
+      "dur_ms": 160
+    },
+    {
+      "i": 10,
+      "char": "都",
+      "start_ms": 2310,
+      "end_ms": 2430,
+      "dur_ms": 120
+    },
+    {
+      "i": 11,
+      "char": " ",
+      "start_ms": 2430,
+      "end_ms": 2570,
+      "dur_ms": 140
+    },
+    {
+      "i": 12,
+      "char": "不",
+      "start_ms": 2570,
+      "end_ms": 2730,
+      "dur_ms": 160
+    },
+    {
+      "i": 13,
+      "char": " ",
+      "start_ms": 2730,
+      "end_ms": 2910,
+      "dur_ms": 180
+    },
+    {
+      "i": 14,
+      "char": "行",
+      "start_ms": 2910,
+      "end_ms": 2990,
+      "dur_ms": 80
+    },
+    {
+      "i": 15,
+      "char": " ",
+      "start_ms": 2990,
+      "end_ms": 3230,
+      "dur_ms": 240
+    },
+    {
+      "i": 16,
+      "char": "啊",
+      "start_ms": 3290,
+      "end_ms": 3410,
+      "dur_ms": 120
+    },
+    {
+      "i": 17,
+      "char": " ",
+      "start_ms": 3410,
+      "end_ms": 3510,
+      "dur_ms": 100
+    },
+    {
+      "i": 18,
+      "char": "这",
+      "start_ms": 3510,
+      "end_ms": 3750,
+      "dur_ms": 240
+    },
+    {
+      "i": 19,
+      "char": " ",
+      "start_ms": 3770,
+      "end_ms": 3950,
+      "dur_ms": 180
+    },
+    {
+      "i": 20,
+      "char": "冻",
+      "start_ms": 3950,
+      "end_ms": 4050,
+      "dur_ms": 100
+    },
+    {
+      "i": 21,
+      "char": " ",
+      "start_ms": 4050,
+      "end_ms": 4290,
+      "dur_ms": 240
+    },
+    {
+      "i": 22,
+      "char": "的",
+      "start_ms": 4410,
+      "end_ms": 4590,
+      "dur_ms": 180
+    },
+    {
+      "i": 23,
+      "char": " ",
+      "start_ms": 4590,
+      "end_ms": 4830,
+      "dur_ms": 240
+    },
+    {
+      "i": 24,
+      "char": "不",
+      "start_ms": 4830,
+      "end_ms": 4950,
+      "dur_ms": 120
+    },
+    {
+      "i": 25,
+      "char": " ",
+      "start_ms": 4950,
+      "end_ms": 5190,
+      "dur_ms": 240
+    },
+    {
+      "i": 26,
+      "char": "承",
+      "start_ms": 5250,
+      "end_ms": 5370,
+      "dur_ms": 120
+    },
+    {
+      "i": 27,
+      "char": " ",
+      "start_ms": 5370,
+      "end_ms": 5470,
+      "dur_ms": 100
+    },
+    {
+      "i": 28,
+      "char": "诺",
+      "start_ms": 5470,
+      "end_ms": 5690,
+      "dur_ms": 220
+    },
+    {
+      "i": 29,
+      "char": " ",
+      "start_ms": 5690,
+      "end_ms": 5910,
+      "dur_ms": 220
+    },
+    {
+      "i": 30,
+      "char": "巾",
+      "start_ms": 5910,
+      "end_ms": 6050,
+      "dur_ms": 140
+    },
+    {
+      "i": 31,
+      "char": " ",
+      "start_ms": 6050,
+      "end_ms": 6210,
+      "dur_ms": 160
+    },
+    {
+      "i": 32,
+      "char": "在",
+      "start_ms": 6210,
+      "end_ms": 6430,
+      "dur_ms": 220
+    },
+    {
+      "i": 33,
+      "char": " ",
+      "start_ms": 6430,
+      "end_ms": 6610,
+      "dur_ms": 180
+    },
+    {
+      "i": 34,
+      "char": "家",
+      "start_ms": 6610,
+      "end_ms": 6750,
+      "dur_ms": 140
+    },
+    {
+      "i": 35,
+      "char": " ",
+      "start_ms": 6750,
+      "end_ms": 6930,
+      "dur_ms": 180
+    },
+    {
+      "i": 36,
+      "char": "里",
+      "start_ms": 6930,
+      "end_ms": 7050,
+      "dur_ms": 120
+    },
+    {
+      "i": 37,
+      "char": " ",
+      "start_ms": 7050,
+      "end_ms": 7170,
+      "dur_ms": 120
+    },
+    {
+      "i": 38,
+      "char": "屋",
+      "start_ms": 7170,
+      "end_ms": 7410,
+      "dur_ms": 240
+    },
+    {
+      "i": 39,
+      "char": " ",
+      "start_ms": 8870,
+      "end_ms": 9010,
+      "dur_ms": 140
+    },
+    {
+      "i": 40,
+      "char": "开",
+      "start_ms": 9010,
+      "end_ms": 9130,
+      "dur_ms": 120
+    },
+    {
+      "i": 41,
+      "char": " ",
+      "start_ms": 9130,
+      "end_ms": 9310,
+      "dur_ms": 180
+    },
+    {
+      "i": 42,
+      "char": "空",
+      "start_ms": 9310,
+      "end_ms": 9390,
+      "dur_ms": 80
+    },
+    {
+      "i": 43,
+      "char": " ",
+      "start_ms": 9390,
+      "end_ms": 9470,
+      "dur_ms": 80
+    },
+    {
+      "i": 44,
+      "char": "调",
+      "start_ms": 9470,
+      "end_ms": 9550,
+      "dur_ms": 80
+    },
+    {
+      "i": 45,
+      "char": " ",
+      "start_ms": 9550,
+      "end_ms": 9670,
+      "dur_ms": 120
+    },
+    {
+      "i": 46,
+      "char": "冻",
+      "start_ms": 9670,
+      "end_ms": 9750,
+      "dur_ms": 80
+    },
+    {
+      "i": 47,
+      "char": " ",
+      "start_ms": 9750,
+      "end_ms": 9850,
+      "dur_ms": 100
+    },
+    {
+      "i": 48,
+      "char": "的",
+      "start_ms": 9850,
+      "end_ms": 10050,
+      "dur_ms": 200
+    },
+    {
+      "i": 49,
+      "char": " ",
+      "start_ms": 10050,
+      "end_ms": 10230,
+      "dur_ms": 180
+    },
+    {
+      "i": 50,
+      "char": "穿",
+      "start_ms": 10230,
+      "end_ms": 10410,
+      "dur_ms": 180
+    },
+    {
+      "i": 51,
+      "char": " ",
+      "start_ms": 10410,
+      "end_ms": 10530,
+      "dur_ms": 120
+    },
+    {
+      "i": 52,
+      "char": "棉",
+      "start_ms": 10530,
+      "end_ms": 10650,
+      "dur_ms": 120
+    },
+    {
+      "i": 53,
+      "char": " ",
+      "start_ms": 10650,
+      "end_ms": 10770,
+      "dur_ms": 120
+    },
+    {
+      "i": 54,
+      "char": "裤",
+      "start_ms": 10770,
+      "end_ms": 11010,
+      "dur_ms": 240
+    },
+    {
+      "i": 55,
+      "char": " ",
+      "start_ms": 11130,
+      "end_ms": 11370,
+      "dur_ms": 240
+    }
+  ]
+}

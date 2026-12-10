@@ -3,16 +3,24 @@
 import { midiToHz } from './voice/pitch.js';
 export const CONTRACT_VERSION = 'v2';
 const fail = message => ({ ok: false, code: 'NO_FEASIBLE_MATCH', message });
+const DEFAULT_MAX_NOTES = 8;
+const DEFAULT_MIN_VOICED = 0.4;
 
 /**
  * unitsByTake: { [takeId]: Unit[] } 或 Map；每列只匹配 index===noteIndex 的同字。
  * notes: v2 旋律对象；数组形式必须通过 opts.bpm 提供速度。
- * opts: {bpm, sampleRate, maxShiftSemitones=9, timeoutMs=1000, maxNodes=200000, maxNotes=8}。
+ * opts: {bpm, sampleRate, maxShiftSemitones=9, timeoutMs=1000, maxNodes=200000}。
  * 成功返回 {ok,contractVersion,assignments,totalCost,stats}，cost 是含状态项的逐步代价。
  */
 export function matchUnits(unitsByTake, notes, opts = {}) {
   const started = performance.now(), melody = Array.isArray(notes) ? { notes, bpm: opts.bpm, contractVersion: CONTRACT_VERSION } : notes;
-  const maxNotes = opts.maxNotes ?? 8;
+  const maxNotes = opts.maxNotes ?? DEFAULT_MAX_NOTES;
+  const minVoiced = opts.minVoicedRatio ?? DEFAULT_MIN_VOICED;
+  const maxFrameSpan = opts.maxFrameSpan ?? 12;
+  const minStretch = opts.minStretch ?? 0.5;
+  const maxStretch = opts.maxStretch ?? 2;
+  if (!Number.isInteger(maxNotes) || maxNotes < 1) return fail('maxNotes 必须为正整数');
+  if (!Number.isFinite(minVoiced) || minVoiced < 0 || minVoiced > 1) return fail('minVoicedRatio 必须在 0~1');
   if (!melody || melody.contractVersion !== CONTRACT_VERSION || !Number.isFinite(melody.bpm) || melody.bpm <= 0 || !Array.isArray(melody.notes) || !melody.notes.length || melody.notes.length > maxNotes)
     return fail(`需要 v2 旋律、正数 BPM，且音数为 1~${maxNotes}`);
   const entries = unitsByTake instanceof Map ? [...unitsByTake] : Object.entries(unitsByTake || {});
@@ -35,14 +43,14 @@ export function matchUnits(unitsByTake, notes, opts = {}) {
       let voiced = 0;
       for (let i = 0; i < u.voicedMask.length; i++) if (u.voicedMask[i] === 1 && u.f0Frames[i] >= 70 && u.f0Frames[i] <= 1200) voiced++;
       const shift = 12 * Math.log2(hz / u.f0Median), stretch = duration / dur;
-      if (voiced / u.voicedMask.length < 0.4 || stretch < 0.5 || stretch > 2 || Math.abs(shift) > limit + 1e-10) continue;
+      if (voiced / u.voicedMask.length < minVoiced || stretch < minStretch || stretch > maxStretch || Math.abs(shift) > limit + 1e-10) continue;
       // 逐帧跨度检查：原先"任意一帧超过 12 半音就废掉整个候选"太脆——
       // 嘈杂素材上持续性的八度误判会让整个音节被剔除。改为按**比例**判定：
       // 超过一半的浊音帧需要移调 12 半音以上，才认为这个音节的音高本身不稳定。
       // 个别离群帧由合成器在取细结构时回落到单元中位（见 vocoder2 的 f0Guess）。
       let outlier = 0;
       for (let i = 0; i < u.f0Frames.length; i += 1) {
-        if (u.voicedMask[i] === 1 && u.f0Frames[i] > 0 && Math.abs(12 * Math.log2(hz / u.f0Frames[i])) > 12 + 1e-10) outlier += 1;
+        if (u.voicedMask[i] === 1 && u.f0Frames[i] > 0 && Math.abs(12 * Math.log2(hz / u.f0Frames[i])) > maxFrameSpan + 1e-10) outlier += 1;
       }
       if (voiced > 0 && outlier / voiced > 0.5) continue;
       candidates.push({ s, noteIndex: k, takeId: entries[s][0], unitIndex: u.index, unit: u, hz, duration,
